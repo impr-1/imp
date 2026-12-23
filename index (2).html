@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مطبعتي - صمم واطلب</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14193a;--bg:#f4f2fb;--pink:#d4176a;--violet:#5b3fd6;--sun:#ffcf33}
+*{box-sizing:border-box}
+body{margin:0;font-family:Cairo,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:linear-gradient(120deg,var(--ink),var(--violet));color:#fff;padding:34px 18px;text-align:center;border-bottom:6px solid var(--sun);border-radius:0 0 28px 28px}
+header h1{margin:0;font-weight:900;font-size:2.4rem}
+main{max-width:960px;margin:auto;padding:20px 14px}
+h2{font-weight:900}
+.cols{display:grid;gap:20px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.box{background:#fff;padding:18px;border-radius:20px;margin-bottom:14px;box-shadow:0 8px 28px #14193a14}
+canvas{width:100%;touch-action:none;border-radius:20px;box-shadow:0 8px 28px #14193a24}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:6px 0;border:2px solid #e2def3;border-radius:12px;background:#fff;color:var(--ink)}
+input[type=range]{accent-color:var(--pink);border:0;background:none}
+button{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5}
+button.alt{background:#fff;color:var(--ink);border-color:var(--ink)}
+.swatches,.checks{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.swatches button{width:40px;height:40px;margin:0;border-radius:50%;border:2px solid #bbb}
+.swatches button[aria-pressed=true]{outline:4px solid var(--violet);outline-offset:2px}
+.checks input{width:auto;margin:0 0 0 4px}
+#total{font-size:1.3rem;color:var(--violet)}
+:focus-visible{outline:3px solid var(--sun)}
+img{max-width:140px;border-radius:10px}
+a{color:var(--violet)}
+[hidden]{display:none!important}
+.steps{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.steps span{background:#ffffff22;padding:4px 14px;border-radius:99px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:22px}
+#cards button{background:#fff;color:var(--ink);border:2px solid transparent;margin:0;box-shadow:0 6px 20px #14193a14;transition:transform .2s}
+#cards button:hover{transform:translateY(-4px)}
+#cards button[aria-pressed=true]{border-color:var(--pink)}
+#cards canvas{box-shadow:none;pointer-events:none}
+.tabs{display:flex;gap:8px}
+footer{text-align:center;padding:24px;opacity:.7}
+</style>
+</head>
+<body>
+<header><h1>مطبعتي</h1>تصميمك على قميصك أو كأسك، ونوصله إليك<div class="steps"><span>1. اختر المنتج</span><span>2. ارفع تصميمك</span><span>3. استلم وادفع</span></div></header>
+<main>
+<section id="shop">
+  <h2>اختر منتجك</h2><div id="cards"></div>
+  <div class="cols">
+  <div>
+    <div class="tabs" id="tabs"><button type="button" data-side="front">الأمام</button><button type="button" data-side="back" class="alt">الظهر</button></div>
+    <canvas id="cv" width="500" height="500" aria-label="معاينة التصميم"></canvas>
+    <label>حجم التصميم<input type="range" id="scale" min="40" max="300" value="150"></label>
+    <small>اسحب التصميم بإصبعك لتغيير مكانه</small>
+  </div>
+  <form id="order" class="box">
+    <select name="productId" id="prod" required hidden></select>
+    <div id="swatches" class="swatches" role="group" aria-label="اللون"></div>
+    <select name="color" id="color" aria-label="اسم اللون"></select>
+    <select name="size" id="size"></select>
+    <label>صورتك (PNG أو JPG)<input type="file" name="design" id="file" accept="image/png,image/jpeg"></label>
+    <input name="qty" id="qty" type="number" min="1" max="100" value="1" required aria-label="الكمية">
+    <input name="name" placeholder="الاسم الكامل" required maxlength="60">
+    <input name="phone" placeholder="الهاتف مثل 0550000000" pattern="0[5-7][0-9]{8}" inputmode="numeric" required>
+    <select name="wilaya" id="wilaya" required aria-label="الولاية"></select>
+    <input name="address" placeholder="العنوان" required maxlength="200">
+    <textarea name="note" placeholder="ملاحظة (اختياري)" maxlength="300"></textarea>
+    <p><b id="total"></b><br><small>الدفع عند الاستلام، دون حساب التوصيل</small></p>
+    <button id="send">تأكيد الطلب</button>
+    <p id="msg" role="status"></p>
+  </form>
+  </div>
+</section>
+
+<section id="admin" hidden>
+  <form id="login" class="box"><input type="password" id="pass" placeholder="كلمة السر" required><button>دخول</button></form>
+  <div id="panel" hidden>
+    <div class="box" id="stats"></div>
+    <button class="alt" id="refresh">تحديث</button>
+    <h2>الطلبات</h2><div id="orders"></div>
+    <h2>المنتجات</h2><div id="plist"></div>
+    <form id="add" class="box">
+      <input name="name" placeholder="اسم المنتج" required>
+      <input name="price" type="number" min="1" placeholder="السعر (دج)" required>
+      <select name="type"><option value="shirt">قميص</option><option value="hoodie">هودي</option><option value="mug">كأس</option><option value="cap">قبعة</option><option value="bag">حقيبة</option><option value="case">غلاف هاتف</option></select>
+      <p>الألوان المتوفرة:</p><div id="colorChecks" class="checks"></div>
+      <input name="sizes" placeholder="المقاسات: S, M, L, XL">
+      <input name="backPrice" type="number" min="0" placeholder="زيادة طباعة الظهر (دج)">
+      <button>إضافة المنتج</button>
+      <button type="button" class="alt" id="seed">إضافة منتجات جاهزة</button>
+    </form>
+  </div>
+</section>
+</main>
+<footer>مطبعتي · طباعة حسب الطلب · الدفع عند الاستلام</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const HEX = { 'أبيض': '#ffffff', 'أسود': '#222222', 'رمادي': '#8d9199', 'أحمر': '#c62828', 'وردي': '#ec77a8', 'برتقالي': '#ef7d1a', 'أصفر': '#f5cc1c', 'أخضر': '#2e8b57', 'أزرق': '#1e4fa8', 'سماوي': '#63b8e8', 'بنفسجي': '#6a3fb5', 'بني': '#7a4e2d', 'بيج': '#d9c6a0', 'كحلي': '#18264f' };
+const WILAYAS = 'أدرار,الشلف,الأغواط,أم البواقي,باتنة,بجاية,بسكرة,بشار,البليدة,البويرة,تمنراست,تبسة,تلمسان,تيارت,تيزي وزو,الجزائر,الجلفة,جيجل,سطيف,سعيدة,سكيكدة,سيدي بلعباس,عنابة,قالمة,قسنطينة,المدية,مستغانم,المسيلة,معسكر,ورقلة,وهران,البيض,إليزي,برج بوعريريج,بومرداس,الطارف,تندوف,تيسمسيلت,الوادي,خنشلة,سوق أهراس,تيبازة,ميلة,عين الدفلى,النعامة,عين تموشنت,غرداية,غليزان,تيميمون,برج باجي مختار,أولاد جلال,بني عباس,عين صالح,عين قزام,تقرت,جانت,المغير,المنيعة,أفلو,بريكة,القنطرة,بئر العاتر,العريشة,قصر الشلالة,عين وسارة,مسعد,قصر البخاري,بوسعادة,الأبيض سيدي الشيخ'.split(',');
+let products = [], drag = false, token = '';
+
+function el(tag, txt, parent, props) {
+  const e = document.createElement(tag);
+  if (txt) e.textContent = txt; // textContent يمنع حقن الأكواد
+  Object.assign(e, props);
+  parent.append(e);
+  return e;
+}
+async function api(url, opt = {}) {
+  if (token) opt.headers = { ...opt.headers, Authorization: 'Bearer ' + token };
+  const r = await fetch(url, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'حدث خطأ');
+  return data;
+}
+const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function swatches() {
+  $('swatches').replaceChildren();
+  [...$('color').options].forEach((o) => {
+    const b = el('button', '', $('swatches'), { type: 'button', title: o.value, ariaLabel: o.value,
+      onclick: () => { $('color').value = o.value; swatches(); draw(); } });
+    b.style.background = HEX[o.value] || '#fff';
+    b.setAttribute('aria-pressed', $('color').value === o.value);
+  });
+}
+const fresh = () => ({ img: null, blob: null, job: 0, scale: 150, pos: { x: 250, y: 250 } });
+let S = { front: fresh(), back: fresh() }, side = 'front';
+const SHAPES = {
+  shirt: 'M170 60Q250 130 330 60L470 140L420 230L370 200V450H130V200L80 230L30 140Z',
+  hoodie: 'M180 90Q250 0 320 90L420 130L475 380L405 400L375 250V455H125V250L95 400L25 380L80 130Z',
+  mug: 'M110 120H360V190C460 180 460 340 360 330V410H110ZM360 215V305C415 310 415 210 360 215Z',
+  cap: 'M90 310C90 80 410 80 410 310L480 355Q400 385 330 345H90Z',
+  bag: 'M110 170H180C180 20 320 20 320 170H390L420 460H80ZM205 170H295C295 65 205 65 205 170Z',
+  case: 'M150 60Q150 30 180 30H320Q350 30 350 60V440Q350 470 320 470H180Q150 470 150 440Z',
+};
+const hasBack = (p) => p && !['cap', 'case'].includes(p.type);
+function paint(c, type, color) {
+  const path = new Path2D(SHAPES[type] || SHAPES.shirt);
+  c.fillStyle = color; c.fill(path, 'evenodd');
+  const g = c.createLinearGradient(0, 0, 500, 0);
+  g.addColorStop(0, '#0003'); g.addColorStop(.5, '#fff1'); g.addColorStop(1, '#0003');
+  c.fillStyle = g; c.fill(path, 'evenodd');
+  c.strokeStyle = '#0004'; c.lineWidth = 2; c.stroke(path);
+}
+const current = () => products.find((p) => p.id === $('prod').value);
+
+function draw() {
+  const c = $('cv').getContext('2d'), p = current(), d = S[side];
+  const g = c.createRadialGradient(250, 230, 40, 250, 250, 360);
+  g.addColorStop(0, '#fff'); g.addColorStop(1, '#d9d6ea');
+  c.fillStyle = g; c.fillRect(0, 0, 500, 500);
+  paint(c, p?.type, HEX[$('color').value] || '#fff');
+  if (d.img) {
+    const w = d.scale, h = w * d.img.height / d.img.width;
+    c.drawImage(d.img, d.pos.x - w / 2, d.pos.y - h / 2, w, h);
+  }
+}
+function setSide(name) {
+  side = name;
+  [...$('tabs').children].forEach((b) => { b.className = b.dataset.side === side ? '' : 'alt'; });
+  $('scale').value = S[side].scale; $('file').value = ''; draw();
+}
+function cards() {
+  $('cards').replaceChildren();
+  products.forEach((p) => {
+    const b = el('button', '', $('cards'), { type: 'button', onclick: () => { $('prod').value = p.id; choose(); } });
+    const c = el('canvas', '', b, { width: 500, height: 500 });
+    paint(c.getContext('2d'), p.type, HEX[p.colors[0]] || '#fff');
+    el('b', p.name, b); el('div', p.price + ' دج', b);
+    b.setAttribute('aria-pressed', p.id === $('prod').value);
+  });
+}
+function fill(select, items) {
+  select.replaceChildren();
+  items.forEach((v) => el('option', v, select));
+  select.hidden = !items.length;
+}
+function total() {
+  const p = current();
+  $('total').textContent = p ? 'المجموع: ' + (p.price + (S.back.img && hasBack(p) ? p.backPrice || 0 : 0)) * $('qty').value + ' دج' : 'لا توجد منتجات متوفرة';
+  $('send').disabled = !p;
+}
+function choose() {
+  const p = current();
+  fill($('color'), p?.colors || []);
+  fill($('size'), p?.sizes || []);
+  swatches(); cards(); $('tabs').hidden = !hasBack(p); setSide(hasBack(p) ? side : 'front'); total();
+}
+async function loadShop() {
+  products = (await api('/api/products')).filter((p) => p.available);
+  $('prod').replaceChildren();
+  products.forEach((p) => el('option', p.name + ' - ' + p.price + ' دج', $('prod'), { value: p.id }));
+  choose();
+}
+$('prod').onchange = choose;
+$('color').onchange = () => { swatches(); draw(); };
+el('option', 'اختر الولاية', $('wilaya'), { value: '' });
+WILAYAS.forEach((w, n) => { const v = String(n + 1).padStart(2, '0') + ' - ' + w; el('option', v, $('wilaya'), { value: v }); });
+Object.keys(HEX).forEach((c) => {
+  const label = el('label', '', $('colorChecks'));
+  el('input', '', label, { type: 'checkbox', name: 'colors', value: c });
+  label.append(c);
+});
+$('scale').oninput = () => { S[side].scale = +$('scale').value; draw(); };
+[...$('tabs').children].forEach((b) => { b.onclick = () => setSide(b.dataset.side); });
+$('qty').oninput = total;
+async function shrink(i, type) {
+  let max = 3500, blob;
+  do {
+    const k = Math.min(1, max / Math.max(i.width, i.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.width * k));
+    c.height = Math.max(1, Math.round(i.height * k));
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    blob = await new Promise((ok) => c.toBlob(ok, type, 0.92));
+    max *= 0.8;
+  } while (blob && blob.size > 8 * 1024 * 1024);
+  if (!blob) throw new Error();
+  return blob;
+}
+$('file').onchange = (e) => {
+  const f = e.target.files[0], d = S[side], mine = ++d.job;
+  if (!f) return;
+  $('msg').textContent = 'جارٍ تجهيز الصورة...';
+  $('send').disabled = true;
+  const i = new Image();
+  const done = (msg) => { $('msg').textContent = msg; $('send').disabled = !current(); total(); draw(); };
+  i.onload = async () => {
+    try {
+      const blob = await shrink(i, f.type === 'image/png' ? 'image/png' : 'image/jpeg');
+      if (mine !== d.job) return;
+      d.blob = blob; d.img = i;
+      done(i.width < 800 ? 'تنبيه: جودة الصورة ضعيفة' : 'تمت إضافة التصميم');
+    } catch { done('تعذر فتح الصورة'); }
+  };
+  i.onerror = () => done('تعذر فتح الصورة');
+  i.src = URL.createObjectURL(f);
+};
+const move = (e) => {
+  const r = $('cv').getBoundingClientRect();
+  S[side].pos = { x: (e.clientX - r.left) * 500 / r.width, y: (e.clientY - r.top) * 500 / r.height };
+  draw();
+};
+$('cv').onpointerdown = (e) => { drag = true; $('cv').setPointerCapture(e.pointerId); move(e); };
+$('cv').onpointermove = (e) => drag && move(e);
+$('cv').onpointerup = $('cv').onpointercancel = () => { drag = false; };
+
+$('order').onsubmit = async (e) => {
+  e.preventDefault();
+  const sides = Object.keys(S).filter((k) => S[k].blob && (k === 'front' || hasBack(current())));
+  if (!sides.length) { $('msg').textContent = 'أضف تصميماً أولاً'; return; }
+  $('send').disabled = true;
+  $('msg').textContent = 'جارٍ الإرسال...';
+  try {
+    const data = new FormData(e.target), shown = side;
+    data.delete('design');
+    for (const k of sides) {
+      side = k; draw();
+      const shot = new Promise((ok) => $('cv').toBlob(ok, 'image/png'));
+      data.append('design_' + k, S[k].blob, k + (S[k].blob.type === 'image/png' ? '.png' : '.jpg'));
+      data.append('preview_' + k, await shot, k + '-preview.png');
+    }
+    side = shown;
+    await api('/api/orders', { method: 'POST', body: data });
+    e.target.reset(); S = { front: fresh(), back: fresh() }; choose();
+    $('msg').textContent = 'وصلنا طلبك، سنتصل بك لتأكيده';
+  } catch (err) { $('msg').textContent = err.message; }
+  $('send').disabled = !current();
+};
+async function act(url, opt, ask) {
+  if (ask && !confirm(ask)) return;
+  try { await api(url, opt); await loadAdmin(); } catch (err) { alert(err.message); }
+}
+function button(parent, label, fn, cls) {
+  el('button', label, parent, { type: 'button', onclick: fn, className: cls || '' });
+}
+async function loadAdmin() {
+  const d = await api('/api/admin/data');
+  $('stats').textContent = 'تم التسليم: ' + d.stats.delivered + ' | المداخيل: ' + d.stats.revenue + ' دج | طلبات حالية: ' + d.orders.length;
+  $('orders').replaceChildren();
+  if (!d.orders.length) el('p', 'لا توجد طلبات حالياً', $('orders'));
+  d.orders.forEach((o) => {
+    const box = el('div', '', $('orders'), { className: 'box' });
+    el('b', (o.status === 'new' ? 'جديد: ' : 'مؤكد: ') + o.product + ' × ' + o.qty + ' = ' + o.total + ' دج', box);
+    el('p', [o.name, o.phone, o.wilaya, o.address, o.color, o.size, o.note].filter(Boolean).join('، '), box);
+    (o.sides || [{ side: 'front', design: o.design, preview: o.preview }]).forEach((x) => {
+      el('img', '', box, { src: x.preview, alt: 'المعاينة' });
+      el('a', x.side === 'back' ? 'تنزيل تصميم الظهر' : 'تنزيل تصميم الأمام', box, { href: x.design.replace('/upload/', '/upload/fl_attachment/') });
+      el('br', '', box);
+    });
+    const url = '/api/admin/orders/' + o.id;
+    if (o.status === 'new') button(box, 'تأكيد المراجعة', () => act(url + '/confirm', { method: 'POST' }));
+    else button(box, 'تم التسليم', () => act(url + '?delivered=1', { method: 'DELETE' }, 'سيُحذف الطلب وصوره. متأكد؟'));
+    button(box, 'إلغاء الطلب', () => act(url, { method: 'DELETE' }, 'حذف الطلب نهائياً؟'), 'alt');
+  });
+  $('plist').replaceChildren();
+  d.products.forEach((p) => {
+    const box = el('div', p.name + ' - ' + p.price + ' دج', $('plist'), { className: 'box' });
+    const url = '/api/admin/products/' + p.id;
+    button(box, p.available ? 'متوفر (اضغط للإيقاف)' : 'غير متوفر (اضغط للتفعيل)',
+      () => act(url, json('PATCH', { available: !p.available })), p.available ? '' : 'alt');
+    button(box, 'تعديل السعر', () => {
+      const price = prompt('السعر الجديد (دج)', p.price);
+      if (price !== null) act(url, json('PATCH', { price }));
+    }, 'alt');
+    button(box, 'تعديل الألوان', () => {
+      const colors = prompt('الألوان مفصولة بفاصلة. المتاحة: ' + Object.keys(HEX).join('، '), p.colors.join('، '));
+      if (colors !== null) act(url, json('PATCH', { colors }));
+    }, 'alt');
+    button(box, 'حذف المنتج', () => act(url, { method: 'DELETE' }, 'حذف المنتج؟'), 'alt');
+  });
+}
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    token = (await api('/api/admin/login', json('POST', { password: $('pass').value }))).token;
+    $('login').hidden = true; $('panel').hidden = false;
+    await loadAdmin();
+  } catch (err) { alert(err.message); }
+};
+$('seed').onclick = () => act('/api/admin/seed', { method: 'POST' }, 'إضافة 6 منتجات غير مفعلة؟');
+$('refresh').onclick = () => loadAdmin().catch((err) => alert(err.message));
+$('add').onsubmit = async (e) => {
+  e.preventDefault();
+  await act('/api/admin/products', json('POST', { ...Object.fromEntries(new FormData(e.target)), colors: new FormData(e.target).getAll('colors').join(',') }));
+  e.target.reset();
+};
+function route() {
+  const isAdmin = location.hash === '#admin';
+  $('admin').hidden = !isAdmin;
+  $('shop').hidden = isAdmin;
+  if (!isAdmin) loadShop().catch((err) => { $('msg').textContent = err.message; });
+}
+onhashchange = route;
+route();
+</script>
+</body>
+</html>
